@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Day 3 · 72小时黄金救援</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #eaf3f8;
+    color: #1f3b4d;
+    overflow: hidden;
+    user-select: none;
+  }
+  #app {
+    position:relative; width:100vw; height:100vh; max-width:600px;
+    margin:0 auto; overflow:hidden;
+    background: linear-gradient(180deg, #f3fbfd 0%, #e6f4f9 45%, #eef7fb 100%);
+  }
+  /* 柔和的背景光斑 */
+  #app::before {
+    content:'';
+    position:absolute; width:340px; height:340px;
+    top:-120px; right:-100px; border-radius:50%;
+    background: radial-gradient(circle, rgba(120,205,225,.35), transparent 70%);
+    pointer-events:none;
+  }
+  #app::after {
+    content:'';
+    position:absolute; width:300px; height:300px;
+    bottom:-120px; left:-100px; border-radius:50%;
+    background: radial-gradient(circle, rgba(150,220,190,.28), transparent 70%);
+    pointer-events:none;
+  }
+
+  #progressBar {
+    position:absolute; top:0; left:0; height:3px; width:0%;
+    background:linear-gradient(90deg,#5ec7dd,#7fd6b3);
+    transition:width .45s ease; z-index:60;
+  }
+  #status {
+    position:absolute; top:0; left:0; right:0; z-index:50;
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 18px; font-size:13px; color:#6b8b9c;
+    background:linear-gradient(#f3fbfd, rgba(243,251,253,0));
+  }
+  #status b { color:#2b9cc0; font-size:16px; }
+
+  .scene {
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    padding:56px 22px 24px;
+    overflow-y:auto; -webkit-overflow-scrolling:touch;
+  }
+  .scene-inner { margin:auto 0; width:100%; }
+
+  .scene-tag {
+    display:inline-block; font-size:11px; letter-spacing:1px;
+    padding:4px 11px; border-radius:20px; margin-bottom:14px;
+    background:rgba(94,199,221,.16); color:#2b9cc0;
+    font-weight:600;
+  }
+  .scene-time { font-size:12.5px; color:#8aa6b5; margin-bottom:6px; }
+  .scene-title {
+    font-size:23px; font-weight:800; line-height:1.4;
+    margin-bottom:16px; letter-spacing:.5px;
+    color:#1b3d50;
+  }
+  .scene-text {
+    font-size:15.5px; line-height:2.0; color:#41647a;
+    margin-bottom:26px; text-align:justify;
+  }
+  .choices { display:flex; flex-direction:column; gap:12px; }
+  .choice {
+    width:100%; text-align:left;
+    padding:16px 18px;
+    border-radius:14px;
+    border:1.5px solid rgba(94,199,221,.35);
+    background:#ffffff;
+    color:#294d61; font-size:15px; line-height:1.7;
+    cursor:pointer;
+    box-shadow:0 2px 10px rgba(94,160,185,.08);
+    transition:background .18s, border-color .18s, transform .08s, box-shadow .18s;
+  }
+  .choice:hover {
+    background:#f6fdfe;
+    border-color:#5ec7dd;
+    box-shadow:0 4px 16px rgba(94,199,221,.22);
+  }
+  .choice:active { transform:scale(.985); }
+  .choice .letter {
+    display:inline-block; width:22px; height:22px; line-height:22px;
+    text-align:center; border-radius:7px; margin-right:9px;
+    background:rgba(94,199,221,.18); color:#2b9cc0;
+    font-size:12px; font-weight:700; vertical-align:1px;
+  }
+
+  .result { padding:56px 22px 28px; }
+  .result-head {
+    display:flex; align-items:center; gap:10px; margin-bottom:18px;
+  }
+  .badge { font-size:12px; font-weight:700; padding:4px 12px; border-radius:20px; }
+  .badge.ok   { background:rgba(94,214,160,.2); color:#1f9d68; }
+  .badge.fail { background:rgba(240,140,140,.18); color:#d1524f; }
+  .result h3 { font-size:20px; font-weight:800; color:#1b3d50; }
+
+  .block {
+    border-radius:14px; padding:16px 18px; margin-bottom:14px;
+    font-size:14.5px; line-height:1.95;
+  }
+  .block-end {
+    background:rgba(240,140,140,.09);
+    border-left:3px solid #e88a86; color:#8a4a48;
+  }
+  .block-sci {
+    background:rgba(94,199,221,.09);
+    border-left:3px solid #5ec7dd; color:#3d6275;
+  }
+  .block-sci b, .block-end b { color:#1b3d50; }
+  .block-sci .num { color:#2b9cc0; font-weight:700; margin-right:4px; }
+  .block-sci p { margin-bottom:8px; }
+  .block-sci p:last-child { margin-bottom:0; }
+
+  .btn {
+    width:100%; padding:16px; border:none; border-radius:14px;
+    font-size:16px; font-weight:700; cursor:pointer;
+    background:linear-gradient(135deg,#5ec7dd,#7fd6b3); color:#ffffff;
+    box-shadow:0 6px 20px rgba(94,199,221,.35);
+    transition:transform .08s, box-shadow .18s;
+  }
+  .btn:active { transform:scale(.98); }
+  .btn.ghost {
+    background:#ffffff; color:#7895a6;
+    border:1.5px solid rgba(120,149,166,.3); box-shadow:none;
+    margin-top:10px; font-size:14px; font-weight:500;
+  }
+  .btn.ghost:hover { background:#f6fafc; }
+
+  .modal-mask {
+    position:absolute; inset:0; z-index:80;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+    background:rgba(228,242,248,.82);
+    backdrop-filter:blur(8px);
+    overflow-y:auto;
+  }
+  .modal {
+    width:100%; max-width:400px;
+    background:#ffffff;
+    border:1.5px solid rgba(94,199,221,.3);
+    border-radius:20px; padding:26px 22px;
+    box-shadow:0 18px 50px rgba(120,180,200,.25);
+  }
+  .modal h2 { font-size:19px; margin-bottom:14px; color:#1b3d50; }
+  .modal p {
+    font-size:14px; line-height:1.9; color:#5b7b8c; margin-bottom:12px;
+  }
+  .modal .warn {
+    background:#fff9e8; border-left:3px solid #f0c85a;
+    padding:12px 14px; border-radius:8px; font-size:13.5px;
+    color:#8a6d2b; line-height:1.8; margin-bottom:18px;
+  }
+
+  /* 信息表单 */
+  .form-wrap { margin-bottom:6px; }
+  .field { margin-bottom:14px; text-align:left; }
+  .field label { display:block; font-size:13.5px; color:#5b7b8c; margin-bottom:7px; }
+  .field input {
+    width:100%; padding:13px 15px; border-radius:12px;
+    border:1.5px solid rgba(94,199,221,.35);
+    background:#f8fdfe; color:#1f3b4d;
+    font-size:15px; outline:none;
+    transition:border-color .2s, background .2s, box-shadow .2s;
+  }
+  .field input::placeholder { color:#a8c0cc; }
+  .field input:focus {
+    border-color:#5ec7dd; background:#ffffff;
+    box-shadow:0 0 0 3px rgba(94,199,221,.15);
+  }
+  .field input.err { border-color:#e88a86; background:#fff6f6; }
+  .errmsg {
+    font-size:12px; color:#d1524f; margin-top:5px;
+    min-height:15px; opacity:0; transition:opacity .2s;
+  }
+  .errmsg.show { opacity:1; }
+  .privacy { font-size:11.5px; color:#93aebb; line-height:1.7; margin-top:4px; }
+
+  .user-tag {
+    position:absolute; bottom:12px; left:0; right:0;
+    text-align:center; font-size:12px; color:#a5bcc8;
+    z-index:1; pointer-events:none;
+  }
+
+  .final-score { text-align:center; margin:20px 0 8px; }
+  .final-score .num { font-size:72px; font-weight:900; color:#2b9cc0; line-height:1; }
+  .final-score .unit { font-size:20px; color:#93aebb; }
+  .final-comment {
+    text-align:center; font-size:14.5px; color:#5b7b8c;
+    line-height:1.8; margin-bottom:20px;
+  }
+  .final-user {
+    text-align:center; font-size:13px; color:#7895a6; margin-bottom:6px;
+  }
+  .review { display:flex; flex-direction:column; gap:8px; margin-bottom:22px; }
+  .review-row {
+    display:flex; align-items:center; gap:10px;
+    font-size:13.5px; padding:11px 14px; border-radius:10px;
+    background:#ffffff;
+    border:1px solid rgba(94,199,221,.15);
+  }
+  .review-row .dot {
+    width:20px; height:20px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:700;
+  }
+  .dot.y { background:rgba(94,214,160,.2); color:#1f9d68; }
+  .dot.n { background:rgba(240,140,140,.18); color:#d1524f; }
+  .review-row .txt { flex:1; color:#41647a; }
+  .review-row .pts { color:#8aa6b5; font-size:12px; }
+
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="progressBar"></div>
+  <div id="status" class="hidden">
+    <div>决策 <b id="stepNum">1</b> / 5</div>
+    <div>得分 <b id="scoreNum">0</b> / 10</div>
+  </div>
+
+  <div id="sceneBox"></div>
+
+  <!-- 第一步：内容提示 -->
+  <div class="modal-mask" id="introMask">
+    <div class="modal">
+      <h2>⚠️ 内容提示</h2>
+      <p>本游戏是一款<strong style="color:#1b3d50">文字剧情交互游戏</strong>，剧情围绕一次<strong style="color:#1b3d50">高危性暴露后的处置过程</strong>展开，涉及 HIV 暴露后阻断（PEP）相关知识。</p>
+      <div class="warn">
+        剧情为虚构教学场景，仅用于科普，不构成任何医疗建议。若现实中发生类似情况，请尽快前往当地艾滋病暴露后预防定点医院或疾控中心咨询。
+      </div>
+      <p>你可以在游戏过程中随时退出。</p>
+      <button class="btn" id="btnIntroNext" style="margin-top:6px;">我已了解，继续</button>
+    </div>
+  </div>
+
+  <!-- 第二步：填写信息 -->
+  <div class="modal-mask hidden" id="infoMask">
+    <div class="modal">
+      <h2>填写你的信息</h2>
+      <p style="margin-bottom:18px;">用于记录本次游戏成绩</p>
+      <div class="form-wrap">
+        <div class="field">
+          <label for="inpName">姓名</label>
+          <input id="inpName" type="text" placeholder="请输入姓名" maxlength="20" autocomplete="off">
+          <div class="errmsg" id="errName"></div>
+        </div>
+        <div class="field">
+          <label for="inpId">学号</label>
+          <input id="inpId" type="text" placeholder="请输入学号" maxlength="20" inputmode="numeric" autocomplete="off">
+          <div class="errmsg" id="errId"></div>
+        </div>
+        <div class="privacy">所收集的姓名与学号仅用于本次活动成绩统计，不作他用。</div>
+      </div>
+      <button class="btn" id="btnStart" style="margin-top:18px;">开始游戏</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   剧情数据（与原版完全一致）
+   ===================================================== */
+const STORY = [
+  {
+    time: "暴露后 12 小时 · 周六上午",
+    title: "醒来后的第一件事",
+    text: "你昨晚与新认识的伴侣发生了无保护性行为，事后始终感到不安。早上刚起床，那个念头就压了上来，越想越慌。\n\n你上网搜索后了解到 HIV 暴露后阻断药，知道 72 小时内服用有效。可今天是周末，你约了朋友去外地玩两天，行程都定好了。你看着手机上的出发提醒，犹豫了。",
+    choices: [
+      {
+        text: "72 小时内都有效，况且不好意思鸽朋友，可以等周一工作日再顺路去医院就诊。",
+        correct: false,
+        ending: "你拖到周一下午下完班才到医院，此时距离暴露已超过 60 小时。医生仍为你评估并开具了阻断药，但明确告知：相比 12 小时就启动服药的情况，此时阻断成功率已出现明显下降。",
+        science: [
+          "HIV 暴露后阻断的核心原则是「越早越好」，2 小时内为黄金阻断时间，成功率最高；72 小时是最长有效时限，并非「72 小时内效果都一样」。",
+          "随着时间推移，病毒在体内完成局部复制、侵入淋巴系统的风险持续升高，阻断效果逐步下降，切勿抱有「反正来得及」的拖延心态。"
+        ]
+      },
+      {
+        text: "立刻查询当地 HIV 阻断定点医院，确认有急诊开药通道后马上赶去就诊。",
+        correct: true,
+        ending: "你立刻查到了当地设有 24 小时感染科急诊的阻断定点医院，简单收拾后马上出发，在暴露后第 14 小时赶到了医院感染科。"
+      }
+    ]
+  },
+  {
+    time: "暴露后 14 小时 · 医院感染科",
+    title: "药已经开出来了",
+    text: "医生详细询问了暴露情况，评估本次属于高风险暴露，符合阻断用药指征。医生为你做了 HIV 抗体基线检测与基础肝肾功能筛查，抽血后不必等结果回报，不得因此推迟首剂。\n\n处方开好了。医生告诉你，阻断药需要尽快达到有效血药浓度，建议取药后当场服下首剂。你捏着处方，心里仍有顾虑：副作用到底有多大？要不要先回去查清楚、确认没问题再吃第一片？",
+    choices: [
+      {
+        text: "取药后当场服下首剂阻断药。",
+        correct: true,
+        ending: "你取药后按照医嘱当场服下了首剂药物，医生叮嘱你需连续服满 28 天，尽量固定每日服药时间，出现不适可随时复诊，并预约了后续的复查时间。"
+      },
+      {
+        text: "先把药拿回家，仔细查过副作用、考虑清楚再吃第一片。",
+        correct: false,
+        ending: "你拿着药回了家，查资料、问朋友反复纠结，直到暴露后 36 小时才吃下第一片药。虽然仍在 72 小时时限内，但错过了最佳的早期阻断窗口，病毒定植风险显著上升。",
+        science: [
+          "暴露后阻断药的作用机制，是在病毒进入血液、建立全身性感染之前将其压制。首剂启动越早，阻断效果越好；指南要求暴露后 2 小时内服药效果最佳、最长不超过 72 小时。",
+          "只要经医生评估符合用药指征，就应尽快服下首剂。对副作用的顾虑可以在服药后通过复诊、咨询医生来解决，不应因此推迟首剂时间。"
+        ]
+      }
+    ]
+  },
+  {
+    time: "服药第 7 天",
+    title: "对方说「你不用吃了」",
+    text: "你辗转联系到了昨晚的伴侣。对方说自己一周前刚在疾控中心做过 HIV 专项检测（四代试剂），结果是阴性，还发来了报告单截图。\n\n「我近期没有其他高危行为，肯定没有传染病，你别再吃药了，既浪费钱又伤身体。」\n\n你本来这两天吃药就有点轻微头晕乏力，听完这话，忽然觉得自己确实是在白受罪。",
+    choices: [
+      {
+        text: "检测存在窗口期，且无法完全排除检测后新发感染的可能，必须遵医嘱服满 28 天完整疗程。",
+        correct: true,
+        ending: "你没有仅凭对方的检测结果擅自停药，坚持按时服药，同时把这个情况记了下来，打算下次复诊时和医生沟通确认。"
+      },
+      {
+        text: "对方一周前刚做过 HIV 专项检测还是阴性，也没别的高危行为，应该没问题，剩下的药可以停了。",
+        correct: false,
+        ending: "你自行停了药，以为万事大吉。结果在暴露后 4 周的随访复查中，HIV 检测结果呈阳性。医生分析，对方的检测时间距离本次暴露仍处于窗口期边缘，无法完全排除感染状态；而中途停药导致血药浓度无法维持有效水平，是本次阻断失败的核心高危因素。",
+        science: [
+          "即使是四代 HIV 检测，也存在约 2~3 周的窗口期，检测阴性不代表绝对没有感染，无法排除检测时处于窗口期的情况；同时也无法 100% 核实对方检测后有无新发高危暴露。",
+          "阻断药必须连续服满 28 天才能维持稳定的有效血药浓度，中途自行停药会大幅提升阻断失败的风险。是否停药必须由医生评估后决定，不可仅凭对方口头或书面的检测结果擅自中断。"
+        ]
+      }
+    ]
+  },
+  {
+    time: "服药第 15 天",
+    title: "副作用来了",
+    text: "最近两天，你出现了轻微的恶心、腹泻，胃口也变差了。\n\n你上网搜了一下，看到很多人说阻断药伤肝伤肾，身边朋友也劝你「是药三分毒，别硬扛」。\n\n你觉得完全停药风险太大，但少吃几顿应该影响不大，想先缓一缓。",
+    choices: [
+      {
+        text: "先停 2 天药，等肠胃不舒服的症状缓解了再接着吃，少吃一两天没多大影响。",
+        correct: false,
+        ending: "你停了 2 天药，等恶心缓解后才重新开始吃。疗程结束后的复查显示，你阻断失败感染了 HIV。医生告知，间断服药会导致血药浓度反复跌破有效阈值，给了病毒复制整合的机会，这是阻断失败最常见的原因之一。",
+        science: [
+          "轻微恶心、腹泻、乏力、头晕是阻断药最常见的轻度不良反应，多数人会在服药 1-2 周后逐渐耐受缓解，通常不会造成严重的肝肾损伤，但仍需按医嘱在服药第 2 周复查肝肾功能与血常规。",
+          "自行停药、间断服药、漏服是阻断失败的首要高危因素，哪怕只是少吃 1-2 天，也可能让血药浓度降至有效水平以下，给病毒可乘之机，其风险远大于轻度副作用本身。",
+          "出现不良反应应及时告知医生，由医生判断是否需要调整服药时间、加用对症药物或更换方案，绝对不能自行停服或调整服药频率。"
+        ]
+      },
+      {
+        text: "不擅自停药或间断服药，及时联系主治医生说明症状，遵医嘱处理。",
+        correct: true,
+        ending: "你给主治医生打了电话，说明自己的症状后，医生判断是常见的轻度胃肠道反应，建议你调整为随餐服药来减轻刺激，不需要停药或换药。你按照建议调整后，不适症状慢慢减轻了。"
+      }
+    ]
+  },
+  {
+    time: "服药第 28 天 · 停药当天",
+    title: "阴性的报告单",
+    text: "你终于服完了整整 28 天的阻断药。停药当天你就去医院做了四代 HIV 抗原抗体联合检测，结果显示为阴性。\n\n你之前特意查过不少科普，知道四代试剂窗口期比老款短很多，自己又全程按时服药没漏过，觉得结果已经很稳妥了。同时你和对方也在往稳定交往的方向发展，觉得不用一直紧绷着。",
+    choices: [
+      {
+        text: "需按医嘱在暴露后 12 周完成最终复查确认；且阻断仅对本次暴露有效，即使检测阴性，后续性行为仍应在双方筛查确认后再评估防护方式。",
+        correct: true,
+        ending: "你记住了医生的叮嘱，预约了暴露后 12 周的最终复查，也明确了阻断药只针对本次暴露。之后的亲密行为中，你坚持在双方筛查确认状态前做好安全防护。"
+      },
+      {
+        text: "四代检测窗口期本来就短，自己又全程吃满 28 天药，现在阴性已经能说明大部分问题了。不过为了求稳，可以在停药后满 4 周（暴露后 8 周左右）再去做一次高灵敏度检测，如果还是阴性就彻底放心，12 周那趟没必要再跑。和对方相处也不用一直绷着，顺其自然就行。",
+        correct: false,
+        ending: "你在停药后第 4 周（暴露后第 8 周左右）又做了一次高灵敏度检测，结果依然是阴性。你据此认为可以彻底排除，没有再去完成暴露后 12 周的最终复查。之后的相处中防护逐渐放松，而对方也并未完成规范的筛查确认。结果在暴露后 3 个多月的一次常规体检中，你被查出 HIV 阳性。医生告知，指南规定 PEP 人群需在暴露后 30 天和 90 天分别进行 HIV 抗体检测随访，8 周阴性已经是非常好的信号，但不能替代第 3 个月（约 12 周）的最终确认；同时放松防护也让你持续暴露在风险中。",
+        science: [
+          "四代抗原抗体联合检测确实大幅缩短了窗口期，暴露后 4 周阴性已有很高的排除率，但 PEP 人群有专门的随访节点要求，最终排除时间不能简单套用普通人群的窗口期。停药后 4 周（暴露后约 8 周）的高灵敏度阴性结果是强有力的证据，但国内《艾滋病病毒暴露后预防技术指南（试用）》明确要求医生在暴露后 30 天和 90 天分别进行 HIV 抗体检测随访，以第 3 个月（约 12 周）抗体阴性作为最终排除标准。「8 周阴性已经很稳了，12 周可以不去」是非常普遍的认知误区。",
+          "单次检测阴性仅能代表检测时点的状态。即使是稳定交往的伴侣，也需要双方共同完成规范的 HIV 筛查并确认无感染后，再评估防护方式，不能仅凭一次阻断后的检测就彻底放松防护要求。"
+        ]
+      }
+    ]
+  }
+];
+
+const SCORE_PER   = 2;
+const TOTAL_SCORE = STORY.length * SCORE_PER;
+
+/* =====================================================
+   状态
+   ===================================================== */
+const sceneBox   = document.getElementById('sceneBox');
+const statusEl   = document.getElementById('status');
+const stepNumEl  = document.getElementById('stepNum');
+const scoreNumEl = document.getElementById('scoreNum');
+const progressBar= document.getElementById('progressBar');
+const introMask  = document.getElementById('introMask');
+const infoMask   = document.getElementById('infoMask');
+
+let currentIndex = 0;
+let firstTried   = [];
+let locked       = [];
+let user = { name:'', sid:'' };
+
+const inpName = document.getElementById('inpName');
+const inpId   = document.getElementById('inpId');
+const errName = document.getElementById('errName');
+const errId   = document.getElementById('errId');
+
+function initState() {
+  currentIndex = 0;
+  firstTried = new Array(STORY.length).fill(null);
+  locked     = new Array(STORY.length).fill(false);
+}
+
+function calcScore() {
+  return firstTried.reduce((s, v) => s + (v === true ? SCORE_PER : 0), 0);
+}
+
+function updateStatus() {
+  stepNumEl.textContent  = Math.min(currentIndex + 1, STORY.length);
+  scoreNumEl.textContent = calcScore();
+  progressBar.style.width = (currentIndex / STORY.length * 100) + '%';
+}
+
+function maskSid(sid) {
+  if (sid.length <= 6) return sid;
+  return sid.slice(0, 4) + '****' + sid.slice(-2);
+}
+
+/* =====================================================
+   信息校验
+   ===================================================== */
+function validateInfo() {
+  let ok = true;
+  const name = inpName.value.trim();
+  const sid  = inpId.value.trim();
+
+  if (name.length < 2 || name.length > 20) {
+    inpName.classList.add('err');
+    errName.textContent = '姓名需为 2～20 个字符';
+    errName.classList.add('show');
+    ok = false;
+  } else {
+    inpName.classList.remove('err');
+    errName.classList.remove('show');
+  }
+
+  if (!/^\d{8,20}$/.test(sid)) {
+    inpId.classList.add('err');
+    errId.textContent = '请输入正确的学号（8～20 位数字）';
+    errId.classList.add('show');
+    ok = false;
+  } else {
+    inpId.classList.remove('err');
+    errId.classList.remove('show');
+  }
+
+  if (!ok) return false;
+
+  user = { name, sid };
+  try { localStorage.setItem('day3_user', JSON.stringify(user)); } catch(e) {}
+  return true;
+}
+
+inpName.addEventListener('input', () => { inpName.classList.remove('err'); errName.classList.remove('show'); });
+inpId.addEventListener('input',   () => { inpId.classList.remove('err');   errId.classList.remove('show'); });
+inpName.addEventListener('keydown', e => { if (e.key === 'Enter') inpId.focus(); });
+inpId.addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('btnStart').click();
+});
+
+(function restoreUser() {
+  try {
+    const s = JSON.parse(localStorage.getItem('day3_user') || 'null');
+    if (s && s.name && s.sid) { inpName.value = s.name; inpId.value = s.sid; }
+  } catch(e) {}
+})();
+
+/* =====================================================
+   渲染场景
+   ===================================================== */
+function renderScene() {
+  const node = STORY[currentIndex];
+  updateStatus();
+  statusEl.classList.remove('hidden');
+
+  sceneBox.innerHTML = `
+    <div class="scene">
+      <div class="scene-inner">
+        <div class="scene-tag">决策点 ${currentIndex + 1}</div>
+        <div class="scene-time">${node.time}</div>
+        <div class="scene-title">${node.title}</div>
+        <div class="scene-text">${node.text.replace(/\n/g, '<br>')}</div>
+        <div class="choices">
+          ${node.choices.map((c, i) => `
+            <button class="choice" data-idx="${i}">
+              <span class="letter">${['A','B','C','D'][i]}</span>${c.text}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="user-tag">${user.name} · ${maskSid(user.sid)}</div>
+  `;
+
+  sceneBox.querySelectorAll('.choice').forEach(btn => {
+    btn.addEventListener('click', () => handleChoice(Number(btn.dataset.idx)));
+  });
+}
+
+function handleChoice(choiceIdx) {
+  const node   = STORY[currentIndex];
+  const choice = node.choices[choiceIdx];
+  const isFirst = firstTried[currentIndex] === null;
+
+  if (isFirst) firstTried[currentIndex] = choice.correct;
+  if (choice.correct) locked[currentIndex] = true;
+
+  updateStatus();
+  renderResult(node, choice, isFirst);
+}
+
+/* =====================================================
+   渲染结果
+   ===================================================== */
+function renderResult(node, choice, isFirst) {
+  if (choice.correct) {
+    const isLast = currentIndex === STORY.length - 1;
+
+    sceneBox.innerHTML = `
+      <div class="scene result">
+        <div class="scene-inner">
+          <div class="result-head">
+            <span class="badge ok">✓ 选择正确</span>
+            <h3>这一步，你走对了</h3>
+          </div>
+          <div class="block block-sci">${choice.ending.replace(/\n/g, '<br>')}</div>
+          <button class="btn" id="nextBtn">${isLast ? '查看最终结果' : '继续剧情 →'}</button>
+        </div>
+        <div class="user-tag">${user.name} · ${maskSid(user.sid)}</div>
+      </div>
+    `;
+
+    document.getElementById('nextBtn').addEventListener('click', () => {
+      if (isLast) renderFinal();
+      else { currentIndex++; renderScene(); }
+    });
+
+  } else {
+    const sciHTML = (choice.science || [])
+      .map((s, i) => `<p><span class="num">${i + 1}.</span>${s}</p>`)
+      .join('');
+
+    sceneBox.innerHTML = `
+      <div class="scene result">
+        <div class="scene-inner">
+          <div class="result-head">
+            <span class="badge fail">✗ 选择有误</span>
+            <h3>${isFirst ? '这一次，剧情走向了另一个结局' : '重新选择'}</h3>
+          </div>
+
+          <div class="block block-end">
+            <b>结局</b><br>${choice.ending.replace(/\n/g, '<br>')}
+          </div>
+
+          ${sciHTML ? `<div class="block block-sci"><b>科普反馈</b><br>${sciHTML}</div>` : ''}
+
+          <div style="font-size:13px;color:#8aa6b5;line-height:1.8;margin-bottom:16px;">
+            ${isFirst
+              ? `本决策点首次作答未得分（0 / ${SCORE_PER} 分）。你可以重新做出选择，继续后面的剧情。`
+              : `本次重选不计分，本决策点仍按首次作答计分。`}
+          </div>
+
+          <button class="btn" id="retryBtn">重新选择 →</button>
+          <button class="btn ghost" id="skipBtn">不再纠结，直接进入下一幕</button>
+        </div>
+        <div class="user-tag">${user.name} · ${maskSid(user.sid)}</div>
+      </div>
+    `;
+
+    document.getElementById('retryBtn').addEventListener('click', renderScene);
+
+    document.getElementById('skipBtn').addEventListener('click', () => {
+      if (currentIndex === STORY.length - 1) renderFinal();
+      else { currentIndex++; renderScene(); }
+    });
+  }
+}
+
+/* =====================================================
+   最终结算
+   ===================================================== */
+function renderFinal() {
+  const score  = calcScore();
+  const full   = score === TOTAL_SCORE;
+  const passed = score >= TOTAL_SCORE * 0.6;
+
+  statusEl.classList.add('hidden');
+  progressBar.style.width = '100%';
+
+  let endTitle, endText, endColor, comment;
+
+  if (full) {
+    endTitle = '阻断成功';
+    endColor = '#1f9d68';
+    endText  = '你在暴露后第 12 周完成了最后一次复查，HIV 抗体检测结果为阴性，医生正式告知你本次暴露后阻断成功。经过这一次经历，你也掌握了规范的防护与阻断知识，后续都能做好自我保护。';
+    comment  = '完美通关。你已经掌握了一次规范、完整的暴露后阻断流程。';
+  } else if (passed) {
+    endTitle = '阻断成功';
+    endColor = '#1f9d68';
+    endText  = '你在暴露后第 12 周完成了最后一次复查，HIV 抗体检测结果为阴性，本次暴露后阻断成功。\n\n不过回顾这一路的处置过程，你在个别环节上做出了并不理想的选择。这次的结局可以说是幸运，但真实情境中，任何一个环节的偏差都可能改变结果。';
+    comment  = '整体方向正确，但有关键节点存在认知盲区，建议回顾下方的复盘。';
+  } else {
+    endTitle = '阻断失败';
+    endColor = '#d1524f';
+    endText  = '由于在多个关键节点上做出了错误判断，本次暴露后阻断未能成功。在暴露后的随访复查中，HIV 检测结果转为阳性。\n\n暴露后阻断是一套环环相扣的流程：及时启动、规范首剂、完整疗程、不擅自停药、按时完成随访，任何一环断裂，都可能让之前的努力前功尽弃。';
+    comment  = '这次的剧情以失败告终。建议完整回顾一遍科普要点——这些知识在真实情境中，可能就是决定性的那一步。';
+  }
+
+  const reviewRows = STORY.map((s, i) => {
+    const got = firstTried[i] === true;
+    return `
+      <div class="review-row">
+        <div class="dot ${got ? 'y' : 'n'}">${got ? '✓' : '✗'}</div>
+        <div class="txt">${s.title}</div>
+        <div class="pts">${got ? SCORE_PER : 0} / ${SCORE_PER}</div>
+      </div>
+    `;
+  }).join('');
+
+  sceneBox.innerHTML = `
+    <div class="scene result">
+      <div class="scene-inner">
+        <div style="text-align:center;">
+          <div class="scene-tag">最终结局</div>
+          <div class="scene-title" style="font-size:26px;color:${endColor};">${endTitle}</div>
+        </div>
+
+        <div class="final-user">${user.name} · ${user.sid}</div>
+
+        <div class="final-score">
+          <span class="num" style="color:${endColor};">${score}</span>
+          <span class="unit"> / ${TOTAL_SCORE}</span>
+        </div>
+        <div class="final-comment">${comment}</div>
+
+        <div class="block block-sci" style="border-left-color:${endColor};">
+          ${endText.replace(/\n/g, '<br>')}
+        </div>
+
+        <div style="font-size:13px;color:#8aa6b5;margin:20px 0 10px;">本局复盘</div>
+        <div class="review">${reviewRows}</div>
+
+        <button class="btn" id="restartBtn">重新开始</button>
+      </div>
+    </div>
+  `;
+
+  saveResult(score, full, passed);
+
+  document.getElementById('restartBtn').addEventListener('click', () => {
+    initState();
+    renderScene();
+  });
+}
+
+/* =====================================================
+   成绩保存
+   ===================================================== */
+function saveResult(score, full, passed) {
+  const record = {
+    name: user.name,
+    sid: user.sid,
+    score: score,
+    total: TOTAL_SCORE,
+    result: full ? '阻断成功（满分）' : (passed ? '阻断成功' : '阻断失败'),
+    detail: firstTried.map((v, i) => `${i + 1}:${v === true ? 1 : 0}`).join('/'),
+    time: new Date().toLocaleString('zh-CN')
+  };
+
+  try {
+    const list = JSON.parse(localStorage.getItem('day3_records') || '[]');
+    list.push(record);
+    localStorage.setItem('day3_records', JSON.stringify(list));
+  } catch(e) {}
+
+  submitToServer(record);
+  console.log('本次成绩记录：', record);
+}
+
+function submitToServer(record) {
+  // fetch('https://你的接口地址/api/day3', {
+  //   method: 'POST',
+  //   headers: { 'Content-Type': 'application/json' },
+  //   body: JSON.stringify(record)
+  // }).catch(() => {});
+}
+
+/* 导出 CSV */
+function exportDay3() {
+  const list = JSON.parse(localStorage.getItem('day3_records') || '[]');
+  const csv = ['姓名,学号,得分,满分,结果,各决策点,完成时间']
+    .concat(list.map(r =>
+      `${r.name},${r.sid},${r.score},${r.total},${r.result},${r.detail},${r.time}`))
+    .join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Day3_阻断剧情成绩.csv';
+  a.click();
+}
+window.exportDay3 = exportDay3;
+
+/* =====================================================
+   启动流程
+   ===================================================== */
+document.getElementById('btnIntroNext').addEventListener('click', () => {
+  introMask.classList.add('hidden');
+  infoMask.classList.remove('hidden');
+  inpName.focus();
+});
+
+document.getElementById('btnStart').addEventListener('click', () => {
+  if (!validateInfo()) return;
+  infoMask.classList.add('hidden');
+  initState();
+  renderScene();
+});
+
+/* 键盘：A/B 选择，回车继续 */
+document.addEventListener('keydown', e => {
+  if (!infoMask.classList.contains('hidden')) return;
+  if (e.key === 'Enter') {
+    const b = sceneBox.querySelector('.btn');
+    if (b) b.click();
+    return;
+  }
+  const k = e.key.toUpperCase();
+  if (k === 'A' || k === 'B') {
+    const idx = k === 'A' ? 0 : 1;
+    const btns = sceneBox.querySelectorAll('.choice');
+    if (btns[idx]) btns[idx].click();
+  }
+});
+</script>
+</body>
+</html>
